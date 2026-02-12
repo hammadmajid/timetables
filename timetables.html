@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BSCS 5th Semester Time Table Variations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --primary: #0f172a;
+      --secondary: #1e293b;
+      --accent: #3b82f6;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f8fafc;
+      color: #334155;
+    }
+
+    .slot {
+      font-size: 0.75rem;
+      padding: 4px;
+      border-radius: 4px;
+      border-left: 3px solid transparent;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      transition: transform 0.1s;
+    }
+
+    .slot:hover {
+      transform: scale(1.02);
+      z-index: 10;
+    }
+
+    .grid-header {
+      position: sticky;
+      top: 0;
+      background: #f1f5f9;
+      z-index: 20;
+      font-weight: 600;
+    }
+
+    /* Color coding for subjects */
+    .subj-DE {
+      background-color: #dbeafe;
+      border-left-color: #2563eb;
+      color: #1e40af;
+    }
+
+    .subj-OS {
+      background-color: #fae8ff;
+      border-left-color: #d946ef;
+      color: #86198f;
+    }
+
+    .subj-GT {
+      background-color: #dcfce7;
+      border-left-color: #16a34a;
+      color: #166534;
+    }
+
+    .subj-SE {
+      background-color: #ffedd5;
+      border-left-color: #ea580c;
+      color: #9a3412;
+    }
+
+    .subj-CC {
+      background-color: #fce7f3;
+      border-left-color: #db2777;
+      color: #9d174d;
+    }
+
+    .subj-Lab {
+      background-color: #e2e8f0;
+      border-left-color: #475569;
+      color: #1e293b;
+    }
+
+    .time-col {
+      font-variant-numeric: tabular-nums;
+      color: #64748b;
+      font-size: 0.7rem;
+      text-align: right;
+      padding-right: 8px;
+      border-right: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+
+<body class="p-4 md:p-8">
+
+  <div class="max-w-7xl mx-auto">
+    <header class="mb-8 border-b pb-4">
+      <h1 class="text-3xl font-bold text-slate-900">BSCS 5th Semester Scheduler</h1>
+      <p class="text-slate-600 mt-2">Analysis of Section 5A, 5B, and 5C for Spring 2026. Generating non-clashing
+        variations.</p>
+    </header>
+
+    <!-- Reference Tables Section -->
+    <section class="mb-12">
+      <h2 class="text-2xl font-bold mb-6 text-slate-800 flex items-center">
+        <span
+          class="bg-blue-600 text-white w-8 h-8 rounded-full inline-flex items-center justify-center text-sm mr-3">1</span>
+        Reference Timetables (Original)
+      </h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 5A Container -->
+        <div class="bg-white rounded-lg shadow border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-4 py-2 font-bold text-center">Section 5A</div>
+          <div id="ref-5A" class="p-2 overflow-x-auto"></div>
+        </div>
+        <!-- 5B Container -->
+        <div class="bg-white rounded-lg shadow border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-4 py-2 font-bold text-center">Section 5B</div>
+          <div id="ref-5B" class="p-2 overflow-x-auto"></div>
+        </div>
+        <!-- 5C Container -->
+        <div class="bg-white rounded-lg shadow border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-4 py-2 font-bold text-center">Section 5C</div>
+          <div id="ref-5C" class="p-2 overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Variations Section -->
+    <section>
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-2xl font-bold text-slate-800 flex items-center">
+          <span
+            class="bg-green-600 text-white w-8 h-8 rounded-full inline-flex items-center justify-center text-sm mr-3">2</span>
+          Possible Variations (No Clashes)
+        </h2>
+        <div id="stats" class="text-sm font-medium bg-green-100 text-green-800 px-4 py-2 rounded-full">
+          Calculating...
+        </div>
+      </div>
+
+      <div id="variations-container" class="space-y-8">
+        <!-- Variations will be injected here -->
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // --- 1. Data Definitions ---
+
+    const subjects = {
+      DE: {name: "Differential Equations", code: "CSC 2122", class: "subj-DE"},
+      OS: {name: "Operating Systems", code: "CSC 2205", class: "subj-OS"},
+      GT: {name: "Graph Theory", code: "CSC 2123", class: "subj-GT"},
+      SE: {name: "Software Engineering", code: "CSC 3109", class: "subj-SE"},
+      CC: {name: "Compiler Construction", code: "CSC 3201", class: "subj-CC"},
+      LAB: {name: "Lab: OS", code: "CSCL 2205", class: "subj-Lab"}
+    };
+
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    // Time helper: Convert "HH:MM" to minutes from midnight
+    function parseTime(t) {
+      const [time, period] = t.split(' '); // simple split if needed, but we'll stick to 24h internal logic or manual map
+      let [h, m] = t.split(':').map(Number);
+      // Adjust for PM if needed based on context. 
+      // The schedule mixes AM/PM implicitly.
+      // 08:00 - 11:59 is AM. 12:00 - 08:30 (next) is PM.
+      // Exception: 11:00 - 12:30 spans noon.
+      // We will map based on start hour.
+      if (h < 7) h += 12; // e.g., 1, 2, 3, 4, 5, 6 -> PM
+      if (h === 12) {
+        // 12 is usually noon (12 PM), keep as 12.
+        // But check context: 12:30 - 02:00 is PM.
+      }
+      return h * 60 + m;
+    }
+
+    // Hardcoded schedule data based on Image/PDF analysis
+    // Times converted to 24h format for calculation
+    const sectionsData = {
+      '5A': [
+        {subj: 'DE', day: 'Monday', start: '15:30', end: '17:00'},
+        {subj: 'GT', day: 'Monday', start: '17:00', end: '18:30'},
+        {subj: 'OS', day: 'Wednesday', start: '12:30', end: '14:00'},
+        {subj: 'SE', day: 'Wednesday', start: '14:00', end: '15:30'},
+        {subj: 'GT', day: 'Wednesday', start: '15:30', end: '17:00'},
+        {subj: 'OS', day: 'Friday', start: '14:00', end: '15:30'},
+        {subj: 'SE', day: 'Friday', start: '15:30', end: '17:00'},
+        {subj: 'CC', day: 'Friday', start: '17:00', end: '18:30'},
+        {subj: 'LAB', day: 'Saturday', start: '08:00', end: '10:00'},
+        {subj: 'DE', day: 'Saturday', start: '11:00', end: '12:30'},
+        {subj: 'CC', day: 'Saturday', start: '12:30', end: '14:00'}
+      ],
+      '5B': [
+        {subj: 'CC', day: 'Monday', start: '15:30', end: '17:00'},
+        {subj: 'OS', day: 'Monday', start: '17:00', end: '18:30'},
+        {subj: 'DE', day: 'Wednesday', start: '11:00', end: '12:30'},
+        {subj: 'SE', day: 'Wednesday', start: '14:00', end: '15:30'},
+        {subj: 'OS', day: 'Wednesday', start: '14:00', end: '15:30', note: "Conflict in Image? No, wait."},
+        {subj: 'CC', day: 'Wednesday', start: '17:00', end: '18:30'},
+        {subj: 'GT', day: 'Friday', start: '14:00', end: '15:30'},
+        {subj: 'DE', day: 'Friday', start: '15:30', end: '17:00'},
+        {subj: 'OS', day: 'Friday', start: '17:00', end: '18:30'},
+        {subj: 'GT', day: 'Saturday', start: '08:30', end: '10:00'},
+        {subj: 'LAB', day: 'Saturday', start: '10:00', end: '12:00'},
+        {subj: 'SE', day: 'Saturday', start: '12:30', end: '14:00'}
+      ],
+      '5C': [
+        {subj: 'CC', day: 'Monday', start: '15:30', end: '17:00'},
+        {subj: 'OS', day: 'Monday', start: '17:00', end: '18:30'},
+        {subj: 'LAB', day: 'Monday', start: '18:30', end: '20:30'},
+        {subj: 'SE', day: 'Tuesday', start: '12:30', end: '14:00'},
+        {subj: 'GT', day: 'Tuesday', start: '14:00', end: '15:30'},
+        {subj: 'DE', day: 'Tuesday', start: '15:30', end: '17:00'},
+        {subj: 'GT', day: 'Thursday', start: '15:30', end: '17:00'},
+        {subj: 'SE', day: 'Thursday', start: '17:00', end: '18:30'},
+        {subj: 'OS', day: 'Friday', start: '14:00', end: '15:30'},
+        {subj: 'CC', day: 'Friday', start: '15:30', end: '17:00'},
+        {subj: 'DE', day: 'Friday', start: '17:00', end: '18:30'}
+      ]
+    };
+
+
+    // Normalize Data with minutes for calculation
+    function normalizeData(sectionName, rawData) {
+      return rawData.map(slot => {
+        const [sh, sm] = slot.start.split(':').map(Number);
+        const [eh, em] = slot.end.split(':').map(Number);
+        return {
+          ...slot,
+          section: sectionName,
+          startMin: sh * 60 + sm,
+          endMin: eh * 60 + em
+        };
+      });
+    }
+
+    const normData = {
+      '5A': normalizeData('5A', sectionsData['5A']),
+      '5B': normalizeData('5B', sectionsData['5B']),
+      '5C': normalizeData('5C', sectionsData['5C']),
+    };
+
+
+    // --- 2. Visualization Functions ---
+
+    function createTimeTableGrid(containerId, classEvents, title) {
+      const container = document.getElementById(containerId);
+      const grid = document.createElement('div');
+      grid.className = 'grid gap-1 min-w-[600px] text-xs';
+      grid.style.gridTemplateColumns = '50px repeat(6, 1fr)'; // Time + 6 Days
+
+      // Header
+      const headers = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      headers.forEach(h => {
+        const el = document.createElement('div');
+        el.className = 'grid-header text-center p-2 text-slate-500 uppercase tracking-wider text-[10px]';
+        el.innerText = h;
+        grid.appendChild(el);
+      });
+
+      // Rows: 08:00 to 20:30 in 30min chunks
+      // 8:00 = 480min, 20:30 = 1230min. 
+      // Slots: (1230 - 480) / 30 = 25 slots
+      const startHour = 8;
+      const endHour = 20; // Up to 20:30
+      const rows = (endHour - startHour) * 2 + 2;
+
+      for (let i = 0; i < rows; i++) {
+        const min = (startHour * 60) + (i * 30);
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        const timeStr = `${h > 12 ? h - 12 : h}:${m === 0 ? '00' : m} ${h >= 12 ? 'PM' : 'AM'}`;
+
+        // Time Label
+        const timeCell = document.createElement('div');
+        timeCell.className = 'time-col flex items-start justify-end pt-1';
+        if (m === 0) timeCell.innerText = timeStr; // Show only hours to reduce clutter
+        grid.appendChild(timeCell);
+
+        // Day Cells
+        for (let d = 0; d < 6; d++) {
+          const cell = document.createElement('div');
+          cell.className = 'border-b border-r border-dashed border-slate-100 relative h-8'; // h-8 = 32px height for 30mins
+
+          // Check for events starting here
+          const dayName = days[d];
+          const eventsHere = classEvents.filter(e => e.day === dayName && Math.abs(e.startMin - min) < 1);
+
+          eventsHere.forEach(ev => {
+            const duration = ev.endMin - ev.startMin;
+            const spanRows = Math.round(duration / 30);
+
+            const div = document.createElement('div');
+            div.className = `slot absolute inset-x-0 mx-0.5 top-0 z-10 ${subjects[ev.subj].class}`;
+            div.style.height = `calc(${spanRows * 2}rem - 2px)`; // 2rem = 32px
+            div.innerHTML = `
+                            <div class="font-bold">${ev.subj}-${ev.section}</div>
+                            <div class="opacity-75 text-[10px]">${ev.start}-${ev.end}</div>
+                        `;
+            cell.appendChild(div);
+          });
+
+          grid.appendChild(cell);
+        }
+      }
+
+      container.appendChild(grid);
+    }
+
+
+    // --- 3. Algorithm Logic ---
+
+    function checkClash(schedule) {
+      // schedule is array of event objects
+      // Simple O(N^2) check
+      for (let i = 0; i < schedule.length; i++) {
+        for (let j = i + 1; j < schedule.length; j++) {
+          const e1 = schedule[i];
+          const e2 = schedule[j];
+          if (e1.day === e2.day) {
+            if (e1.startMin < e2.endMin && e2.startMin < e1.endMin) {
+              return true; // Overlap
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function generateVariations() {
+      const sections = ['5A', '5B', '5C'];
+      const validVariations = [];
+      const subjs = ['DE', 'OS', 'GT', 'SE', 'CC', 'LAB'];
+
+      // Loop 3^6 = 729 times
+      for (let sDE of sections) {
+        for (let sOS of sections) {
+          for (let sGT of sections) {
+            for (let sSE of sections) {
+              for (let sCC of sections) {
+                for (let sLAB of sections) {
+
+                  // Construct candidate schedule
+                  const selection = {DE: sDE, OS: sOS, GT: sGT, SE: sSE, CC: sCC, LAB: sLAB};
+
+                  // Collect all time slots for this selection
+                  let allSlots = [];
+                  subjs.forEach(subj => {
+                    const sec = selection[subj];
+                    const slots = normData[sec].filter(s => s.subj === subj);
+                    allSlots = allSlots.concat(slots);
+                  });
+
+                  // Check Clashes
+                  if (!checkClash(allSlots)) {
+                    validVariations.push({selection, allSlots});
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      return validVariations;
+    }
+
+    // --- 4. Initialization ---
+
+    window.onload = function () {
+      // Render References
+      createTimeTableGrid('ref-5A', normData['5A']);
+      createTimeTableGrid('ref-5B', normData['5B']);
+      createTimeTableGrid('ref-5C', normData['5C']);
+
+      // Calc Variations
+      const variations = generateVariations();
+
+      // Render Statistics
+      const statsDiv = document.getElementById('stats');
+      statsDiv.innerText = `${variations.length} Valid Variations Found`;
+      statsDiv.className = variations.length > 0
+        ? "text-sm font-medium bg-green-100 text-green-800 px-4 py-2 rounded-full"
+        : "text-sm font-medium bg-red-100 text-red-800 px-4 py-2 rounded-full";
+
+      // Render Variations
+      const container = document.getElementById('variations-container');
+
+      if (variations.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-500">No clash-free combinations found. This is unusual. Please check if Saturday labs are creating unavoidable conflicts.</div>`;
+        return;
+      }
+
+      // Sort variations by "similarity to 5A" for better ordering?
+      // Or just list them.
+
+      variations.forEach((v, idx) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = "bg-white rounded-lg shadow border border-slate-200 overflow-hidden break-inside-avoid mb-8";
+
+        // Header for Variation
+        const sel = v.selection;
+        const signature = `DE[${sel.DE}] OS[${sel.OS}] GT[${sel.GT}] SE[${sel.SE}] CC[${sel.CC}] LAB[${sel.LAB}]`;
+
+        wrapper.innerHTML = `
+                    <div class="bg-slate-100 px-6 py-3 border-b flex justify-between items-center">
+                        <h3 class="font-bold text-slate-700">Variation #${idx + 1}</h3>
+                        <div class="flex gap-2 text-xs font-mono">
+                            <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded">DE: ${sel.DE}</span>
+                            <span class="px-2 py-1 bg-purple-100 text-purple-800 rounded">OS: ${sel.OS}</span>
+                            <span class="px-2 py-1 bg-green-100 text-green-800 rounded">GT: ${sel.GT}</span>
+                            <span class="px-2 py-1 bg-orange-100 text-orange-800 rounded">SE: ${sel.SE}</span>
+                            <span class="px-2 py-1 bg-pink-100 text-pink-800 rounded">CC: ${sel.CC}</span>
+                            <span class="px-2 py-1 bg-gray-200 text-gray-800 rounded">LAB: ${sel.LAB}</span>
+                        </div>
+                    </div>
+                    <div class="p-4 overflow-x-auto" id="var-grid-${idx}"></div>
+                `;
+
+        container.appendChild(wrapper);
+        createTimeTableGrid(`var-grid-${idx}`, v.allSlots);
+      });
+    };
+
+  </script>
+</body>
+
+</html>
