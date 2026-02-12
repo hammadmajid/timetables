@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { SECTIONS_DATA, SECTIONS, buildNormalizedData, findValidVariations, type NormalizedSlot } from '$lib/data';
+	import { SECTIONS_DATA, SECTIONS, buildNormalizedData, findValidVariations, getConflictPairs, getUniqueDays, type NormalizedSlot, type ConflictPair } from '$lib/data';
 	import Card from '$lib/components/ui/card/card.svelte';
 	import CardHeader from '$lib/components/ui/card/card-header.svelte';
 	import CardContent from '$lib/components/ui/card/card-content.svelte';
@@ -16,6 +16,8 @@
 		CC: '5A',
 		LAB: '5A'
 	});
+
+	let dayFilter = $state<number | null>(null);
 
 	// Build normalized data for all sections
 	let normalizedSectionsData = $state(
@@ -44,19 +46,13 @@
 		return allSlots;
 	});
 
-	// Check if current selection has clash
+	// Check if current selection has clash and get conflict details
+	let conflictPairs = $derived.by(() => {
+		return getConflictPairs(currentSchedule);
+	});
+
 	let hasClashInSelection = $derived.by(() => {
-		const slots = currentSchedule;
-		for (let i = 0; i < slots.length; i++) {
-			for (let j = i + 1; j < slots.length; j++) {
-				const e1 = slots[i];
-				const e2 = slots[j];
-				if (e1.day === e2.day && e1.startMin < e2.endMin && e2.startMin < e1.endMin) {
-					return true;
-				}
-			}
-		}
-		return false;
+		return conflictPairs.length > 0;
 	});
 
 	// Compute stats
@@ -65,6 +61,18 @@
 		hasClash: hasClashInSelection,
 		selectionSignature: `${selectedSections.DE}${selectedSections.OS}${selectedSections.GT}${selectedSections.SE}${selectedSections.CC}${selectedSections.LAB}`
 	}));
+
+	// Filter variations by days per week
+	let filteredVariations = $derived.by(() => {
+		if (!dayFilter) return variations;
+		return variations.filter(v => v.daysPerWeek === dayFilter);
+	});
+
+	// Get available day counts for filter buttons
+	let availableDayCounts = $derived.by(() => {
+		const counts = new Set(variations.map(v => v.daysPerWeek));
+		return Array.from(counts).sort((a, b) => a - b);
+	});
 
 	// Reference timetables
 	let ref5A = $derived(normalizedSectionsData['5A']);
@@ -133,6 +141,25 @@
 							</div>
 						</div>
 					{/if}
+
+					<!-- Days per Week Filter -->
+					<div class="space-y-2">
+						<p class="text-sm font-medium">Filter by days per week:</p>
+						<div class="flex gap-2 flex-wrap">
+							{#each availableDayCounts as dayCount (dayCount)}
+								<button
+									onclick={() => dayFilter = dayCount === dayFilter ? null : dayCount}
+									class={`px-3 py-1 rounded text-sm font-medium transition-colors ${
+										dayFilter === dayCount
+											? 'bg-blue-600 text-white'
+											: 'border border-input bg-background hover:bg-accent'
+									}`}
+								>
+									{dayCount} days ({variations.filter(v => v.daysPerWeek === dayCount).length})
+								</button>
+							{/each}
+						</div>
+					</div>
 				</div>
 			</CardContent>
 		</Card>
@@ -152,7 +179,23 @@
 				</div>
 			</CardHeader>
 			<CardContent>
-				<TimetableGrid classEvents={currentSchedule} />
+				<TimetableGrid classEvents={currentSchedule} conflicts={conflictPairs} />
+				
+				{#if conflictPairs.length > 0}
+					<div class="mt-4 p-4 bg-red-50 rounded-lg border border-red-200">
+						<h4 class="font-semibold text-red-900 text-sm mb-2">Conflicts detected:</h4>
+						<ul class="space-y-1 text-sm text-red-800">
+							{#each conflictPairs as pair (pair.slot1.subj + pair.slot2.subj + pair.slot1.startMin)}
+								<li>
+									<strong>{pair.slot1.subj}</strong> ({pair.slot1.start}-{pair.slot1.end}) 
+									conflicts with 
+									<strong>{pair.slot2.subj}</strong> ({pair.slot2.start}-{pair.slot2.end}) 
+									on {pair.slot1.day}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
 			</CardContent>
 		</Card>
 
@@ -177,9 +220,16 @@
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
 				<h2 class="text-xl font-bold">Valid Schedule Combinations</h2>
-				<Badge variant={stats.total > 0 ? 'default' : 'destructive'}>
-					{stats.total} found
-				</Badge>
+				<div class="flex gap-2">
+					<Badge variant={stats.total > 0 ? 'default' : 'destructive'}>
+						{filteredVariations.length} shown
+					</Badge>
+					{#if dayFilter}
+						<Badge variant="secondary">
+							{dayFilter} days filter active
+						</Badge>
+					{/if}
+				</div>
 			</div>
 
 			{#if stats.total === 0}
@@ -192,13 +242,28 @@
 						</p>
 					</CardContent>
 				</Card>
+			{:else if filteredVariations.length === 0}
+				<Card>
+					<CardContent class="pt-8 pb-8 text-center">
+						<AlertCircle class="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+						<p class="text-muted-foreground">No combinations with {dayFilter} days.</p>
+						<p class="text-sm text-muted-foreground mt-2">
+							Try selecting a different day count filter.
+						</p>
+					</CardContent>
+				</Card>
 			{:else}
 				<div class="grid gap-6">
-					{#each variations as variation, idx (idx)}
+					{#each filteredVariations as variation, idx (idx)}
 						<Card>
 							<CardHeader>
 								<div class="flex items-center justify-between gap-4 flex-wrap">
-									<h3 class="font-semibold">Option {idx + 1}</h3>
+									<div class="flex items-center gap-4">
+										<h3 class="font-semibold">Option {idx + 1}</h3>
+										<Badge variant="outline">
+											{variation.daysPerWeek} days: {variation.uniqueDays.join(', ')}
+										</Badge>
+									</div>
 									<div class="flex gap-2 flex-wrap">
 										{#each ['DE', 'OS', 'GT', 'SE', 'CC', 'LAB'] as subject (subject)}
 											<Badge variant="secondary">

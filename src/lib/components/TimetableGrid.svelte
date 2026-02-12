@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { DAYS, type NormalizedSlot, SUBJECTS } from '$lib/data';
+	import { DAYS, type NormalizedSlot, type ConflictPair, SUBJECTS } from '$lib/data';
 	import { cn } from '$lib/utils';
 
 	interface Props {
 		classEvents: NormalizedSlot[];
+		conflicts?: ConflictPair[];
 	}
 
-	let { classEvents }: Props = $props();
+	let { classEvents, conflicts = [] }: Props = $props();
 
 	const START_HOUR = 8;
 	const END_HOUR = 21;
@@ -34,6 +35,14 @@
 
 	function getSpanRows(duration: number): number {
 		return Math.ceil(duration / 30);
+	}
+
+	function isEventInConflict(event: NormalizedSlot): boolean {
+		return conflicts.some(
+			c => (c.slot1 === event || c.slot2 === event) || 
+				 (c.slot1.subj === event.subj && c.slot1.startMin === event.startMin && c.slot1.day === event.day) ||
+				 (c.slot2.subj === event.subj && c.slot2.startMin === event.startMin && c.slot2.day === event.day)
+		);
 	}
 </script>
 
@@ -67,17 +76,24 @@
 						{@const duration = event.endMin - event.startMin}
 						{@const spanRows = getSpanRows(duration)}
 						{@const style = `grid-row: span ${spanRows}`}
+						{@const hasConflict = isEventInConflict(event)}
 
 						<div
 							class={cn(
 								'absolute inset-x-0 mx-0.5 top-0 z-10 p-1 border-l-4 rounded-sm text-xs leading-tight overflow-hidden',
-								SUBJECT_STYLES[event.subj]
+								hasConflict ? 'border-2 border-red-500 ring-2 ring-red-300' : 'border-l-4',
+								SUBJECT_STYLES[event.subj],
+								hasConflict && 'opacity-75'
 							)}
 							style="height: calc({spanRows * 2}rem - 2px);"
+							title={hasConflict ? 'This class has a conflict' : ''}
 						>
 							<div class="font-semibold truncate">{event.subj}</div>
 							<div class="text-xs opacity-75">{event.section}</div>
 							<div class="text-[10px] opacity-60">{event.start}</div>
+							{#if hasConflict}
+								<div class="text-[10px] font-semibold text-red-600">⚠ Conflict</div>
+							{/if}
 						</div>
 					{/each}
 				</div>

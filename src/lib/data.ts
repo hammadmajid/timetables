@@ -18,9 +18,16 @@ export interface NormalizedSlot extends TimeSlot {
   endMin: number;
 }
 
+export interface ConflictPair {
+	slot1: NormalizedSlot;
+	slot2: NormalizedSlot;
+}
+
 export interface Variation {
-  selection: Record<string, string>;
-  allSlots: NormalizedSlot[];
+	selection: Record<string, string>;
+	allSlots: NormalizedSlot[];
+	daysPerWeek: number;
+	uniqueDays: string[];
 }
 
 // Subject definitions
@@ -93,17 +100,31 @@ export function normalizeSlot(sectionName: string, slot: TimeSlot): NormalizedSl
   };
 }
 
+export function getUniqueDays(slots: NormalizedSlot[]): string[] {
+	const uniqueDays = new Set(slots.map(s => s.day));
+	return Array.from(uniqueDays);
+}
+
+export function getDaysPerWeek(slots: NormalizedSlot[]): number {
+	return getUniqueDays(slots).length;
+}
+
+export function getConflictPairs(slots: NormalizedSlot[]): ConflictPair[] {
+	const conflicts: ConflictPair[] = [];
+	for (let i = 0; i < slots.length; i++) {
+		for (let j = i + 1; j < slots.length; j++) {
+			const e1 = slots[i];
+			const e2 = slots[j];
+			if (e1.day === e2.day && e1.startMin < e2.endMin && e2.startMin < e1.endMin) {
+				conflicts.push({ slot1: e1, slot2: e2 });
+			}
+		}
+	}
+	return conflicts;
+}
+
 export function hasClash(slots: NormalizedSlot[]): boolean {
-  for (let i = 0; i < slots.length; i++) {
-    for (let j = i + 1; j < slots.length; j++) {
-      const e1 = slots[i];
-      const e2 = slots[j];
-      if (e1.day === e2.day && e1.startMin < e2.endMin && e2.startMin < e1.endMin) {
-        return true;
-      }
-    }
-  }
-  return false;
+	return getConflictPairs(slots).length > 0;
 }
 
 export function buildNormalizedData(sectionName: string): NormalizedSlot[] {
@@ -111,34 +132,40 @@ export function buildNormalizedData(sectionName: string): NormalizedSlot[] {
 }
 
 export function findValidVariations(
-  sectionsData: Record<string, NormalizedSlot[]>
+	sectionsData: Record<string, NormalizedSlot[]>
 ): Variation[] {
-  const validVariations: Variation[] = [];
+	const validVariations: Variation[] = [];
 
-  // Loop 3^6 = 729 times
-  for (const sDE of SECTIONS) {
-    for (const sOS of SECTIONS) {
-      for (const sGT of SECTIONS) {
-        for (const sSE of SECTIONS) {
-          for (const sCC of SECTIONS) {
-            for (const sLAB of SECTIONS) {
-              const selection = { DE: sDE, OS: sOS, GT: sGT, SE: sSE, CC: sCC, LAB: sLAB };
+	// Loop 3^6 = 729 times
+	for (const sDE of SECTIONS) {
+		for (const sOS of SECTIONS) {
+			for (const sGT of SECTIONS) {
+				for (const sSE of SECTIONS) {
+					for (const sCC of SECTIONS) {
+						for (const sLAB of SECTIONS) {
+							const selection = { DE: sDE, OS: sOS, GT: sGT, SE: sSE, CC: sCC, LAB: sLAB };
 
-              let allSlots: NormalizedSlot[] = [];
-              for (const subj of SUBJECTS_LIST) {
-                const sec = selection[subj as keyof typeof selection];
-                const slots = sectionsData[sec].filter(s => s.subj === subj);
-                allSlots = allSlots.concat(slots);
-              }
+							let allSlots: NormalizedSlot[] = [];
+							for (const subj of SUBJECTS_LIST) {
+								const sec = selection[subj as keyof typeof selection];
+								const slots = sectionsData[sec].filter(s => s.subj === subj);
+								allSlots = allSlots.concat(slots);
+							}
 
-              if (!hasClash(allSlots)) {
-                validVariations.push({ selection, allSlots });
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-  return validVariations;
+							if (!hasClash(allSlots)) {
+								const uniqueDays = getUniqueDays(allSlots);
+								validVariations.push({
+									selection,
+									allSlots,
+									daysPerWeek: uniqueDays.length,
+									uniqueDays
+								});
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return validVariations;
 }
